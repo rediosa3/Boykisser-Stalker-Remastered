@@ -23,15 +23,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeConfigSpec;
 
-/**
- * Test commands (operators only):
- *   /stalker peek   - normal roll-style spawn (hidden spot, may fail if no spot is found)
- *   /stalker look   - spawns one 20 blocks ahead; look at it to get the meow/nerd sound
- *   /stalker rush   - spawns one 20 blocks ahead that flies at you right away
- *   /stalker greet  - spawns one 20 blocks ahead that walks up and says hi
- *   /stalker chance [type] [percent] - shows or changes a chance (stalk, rush, greet, meow, sleep)
- *   /stalker condition [light|night|dimension] - shows or changes the spawn conditions
- */
 public class StalkerCommand {
     private enum Mode { PEEK, LOOK, RUSH, GREET }
 
