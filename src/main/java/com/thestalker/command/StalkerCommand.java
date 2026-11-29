@@ -1,15 +1,21 @@
 package com.thestalker.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.thestalker.StalkerConfig;
 import com.thestalker.entity.StalkerEntity;
 import com.thestalker.events.StalkerEvents;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +30,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
  *   /stalker rush   - spawns one 20 blocks ahead that flies at you right away
  *   /stalker greet  - spawns one 20 blocks ahead that walks up and says hi
  *   /stalker chance [type] [percent] - shows or changes a chance (stalk, rush, greet, meow, sleep)
+ *   /stalker condition [light|night|dimension] - shows or changes the spawn conditions
  */
 public class StalkerCommand {
     private enum Mode { PEEK, LOOK, RUSH, GREET }
@@ -60,13 +67,35 @@ public class StalkerCommand {
                             .executes(c -> set(c.getSource(), type, DoubleArgumentType.getDouble(c, "percent")))));
         }
 
+        LiteralArgumentBuilder<CommandSourceStack> condition = Commands.literal("condition")
+                .executes(c -> showConditions(c.getSource()))
+                .then(Commands.literal("light")
+                        .executes(c -> showConditions(c.getSource()))
+                        .then(Commands.argument("level", IntegerArgumentType.integer(0, 15))
+                                .executes(c -> setLight(c.getSource(), IntegerArgumentType.getInteger(c, "level")))))
+                .then(Commands.literal("night")
+                        .executes(c -> showConditions(c.getSource()))
+                        .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                .executes(c -> setNight(c.getSource(), BoolArgumentType.getBool(c, "enabled")))))
+                .then(Commands.literal("dimension")
+                        .executes(c -> showConditions(c.getSource()))
+                        .then(Commands.literal("add")
+                                .then(Commands.argument("dimension", DimensionArgument.dimension())
+                                        .executes(c -> addDimension(c.getSource(), dimensionId(c)))))
+                        .then(Commands.literal("remove")
+                                .then(Commands.argument("dimension", DimensionArgument.dimension())
+                                        .executes(c -> removeDimension(c.getSource(), dimensionId(c)))))
+                        .then(Commands.literal("clear")
+                                .executes(c -> clearDimensions(c.getSource()))));
+
         dispatcher.register(Commands.literal("stalker")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("peek").executes(c -> run(c.getSource(), events, Mode.PEEK)))
                 .then(Commands.literal("look").executes(c -> run(c.getSource(), events, Mode.LOOK)))
                 .then(Commands.literal("rush").executes(c -> run(c.getSource(), events, Mode.RUSH)))
                 .then(Commands.literal("greet").executes(c -> run(c.getSource(), events, Mode.GREET)))
-                .then(chance));
+                .then(chance)
+                .then(condition));
     }
 
     private static String fmt(double value) {
@@ -95,6 +124,67 @@ public class StalkerCommand {
         type.value.set(percent);
         type.value.save();
         source.sendSuccess(() -> Component.literal("Set " + type.describe()), true);
+        return 1;
+    }
+
+    private static String dimensionId(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        return DimensionArgument.getDimension(context, "dimension").dimension().location().toString();
+    }
+
+    private static String dimensionsText() {
+        List<? extends String> dimensions = StalkerConfig.ALLOWED_DIMENSIONS.get();
+        return dimensions.isEmpty() ? "all" : String.join(", ", dimensions);
+    }
+
+    private static int showConditions(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("light: " + StalkerConfig.MAX_LIGHT_LEVEL.get()
+                + " or lower (15 = no limit)"), false);
+        source.sendSuccess(() -> Component.literal("night only: " + StalkerConfig.NIGHT_ONLY.get()), false);
+        source.sendSuccess(() -> Component.literal("dimensions: " + dimensionsText()), false);
+        return 3;
+    }
+
+    private static int setLight(CommandSourceStack source, int level) {
+        StalkerConfig.MAX_LIGHT_LEVEL.set(level);
+        StalkerConfig.MAX_LIGHT_LEVEL.save();
+        source.sendSuccess(() -> Component.literal("Set light: " + level + " or lower (15 = no limit)"), true);
+        return 1;
+    }
+
+    private static int setNight(CommandSourceStack source, boolean enabled) {
+        StalkerConfig.NIGHT_ONLY.set(enabled);
+        StalkerConfig.NIGHT_ONLY.save();
+        source.sendSuccess(() -> Component.literal("Set night only: " + enabled), true);
+        return 1;
+    }
+
+    private static int addDimension(CommandSourceStack source, String id) {
+        List<String> dimensions = new ArrayList<>(StalkerConfig.ALLOWED_DIMENSIONS.get());
+        if (!dimensions.contains(id)) {
+            dimensions.add(id);
+        }
+        StalkerConfig.ALLOWED_DIMENSIONS.set(dimensions);
+        StalkerConfig.ALLOWED_DIMENSIONS.save();
+        source.sendSuccess(() -> Component.literal("Set dimensions: " + dimensionsText()), true);
+        return 1;
+    }
+
+    private static int removeDimension(CommandSourceStack source, String id) {
+        List<String> dimensions = new ArrayList<>(StalkerConfig.ALLOWED_DIMENSIONS.get());
+        if (!dimensions.remove(id)) {
+            source.sendFailure(Component.literal(id + " is not in the list."));
+            return 0;
+        }
+        StalkerConfig.ALLOWED_DIMENSIONS.set(dimensions);
+        StalkerConfig.ALLOWED_DIMENSIONS.save();
+        source.sendSuccess(() -> Component.literal("Set dimensions: " + dimensionsText()), true);
+        return 1;
+    }
+
+    private static int clearDimensions(CommandSourceStack source) {
+        StalkerConfig.ALLOWED_DIMENSIONS.set(new ArrayList<String>());
+        StalkerConfig.ALLOWED_DIMENSIONS.save();
+        source.sendSuccess(() -> Component.literal("Set dimensions: all"), true);
         return 1;
     }
 
