@@ -1,0 +1,9 @@
+Manifest-Version: 1.0
+Specification-Title: stalker
+Specification-Vendor: Original: kakabus58. Modified for fun.
+Specification-Version: 1
+Implementation-Title: stalker-build
+Implementation-Version: 1.1.0
+Implementation-Vendor: Original: kakabus58. Modified for fun.
+Implementation-Timestamp: 2026-11-28T22:44:52-0500
+

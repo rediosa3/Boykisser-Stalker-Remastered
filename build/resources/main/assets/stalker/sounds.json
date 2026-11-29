@@ -1,0 +1,15 @@
+{
+  "meow": { "sounds": [{ "name": "stalker:meow", "stream": false }] },
+  "nerd": { "sounds": [{ "name": "stalker:nerd", "stream": false }] },
+  "chase_loop": { "sounds": [{ "name": "stalker:chase_loop", "stream": false }] },
+  "hi": { "sounds": [{ "name": "stalker:hi", "stream": false }] },
+  "taunt": {
+    "sounds": [
+      { "name": "stalker:taunt_gab4", "stream": false },
+      { "name": "stalker:taunt_gab5", "stream": false },
+      { "name": "stalker:taunt_gab7", "stream": false },
+      { "name": "stalker:taunt_bark", "stream": false },
+      { "name": "stalker:taunt_womp", "stream": false }
+    ]
+  }
+}
